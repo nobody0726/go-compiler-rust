@@ -49,6 +49,7 @@ impl<'src> Cursor<'src> {
     }
 
     /// Peek at the nth next character (0-indexed from next position)
+    #[allow(dead_code)] // Reserved for future use
     pub(crate) fn peek_nth(&self, n: usize) -> Option<char> {
         let mut clone = self.chars.clone();
         for _ in 0..n {
