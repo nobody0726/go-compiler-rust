@@ -32,6 +32,11 @@ impl<'src> Lexer<'src> {
         &self.errors
     }
 
+    /// Report a lexical error
+    fn report_error(&mut self, span: Span, message: String) {
+        self.errors.push(LexError { span, message });
+    }
+
     /// Skip whitespace characters
     fn skip_whitespace(&mut self) {
         while let Some(ch) = self.cursor.current() {
@@ -142,11 +147,52 @@ impl<'src> Lexer<'src> {
     /// Scan / or /=
     fn scan_slash(&mut self, start: usize) -> Token {
         self.cursor.bump();
-        if self.cursor.current() == Some('=') {
-            self.cursor.bump();
-            self.make_token(TokenKind::SlashEq, start, self.cursor.pos())
-        } else {
-            self.make_token(TokenKind::Slash, start, self.cursor.pos())
+        match self.cursor.current() {
+            Some('=') => {
+                self.cursor.bump();
+                self.make_token(TokenKind::SlashEq, start, self.cursor.pos())
+            }
+            Some('/') => {
+                // Line comment - skip to end of line
+                self.cursor.bump();
+                while let Some(ch) = self.cursor.current() {
+                    if ch == '\n' {
+                        break;
+                    }
+                    self.cursor.bump();
+                }
+                // Recursively get next token (comments are not returned)
+                self.next().unwrap()
+            }
+            Some('*') => {
+                // Block comment - skip to */
+                self.cursor.bump();
+                let mut depth = 1;
+                while depth > 0 && !self.cursor.is_eof() {
+                    if self.cursor.current() == Some('*') && self.cursor.peek() == Some('/') {
+                        self.cursor.bump();
+                        self.cursor.bump();
+                        depth -= 1;
+                    } else if self.cursor.current() == Some('/') && self.cursor.peek() == Some('*')
+                    {
+                        self.cursor.bump();
+                        self.cursor.bump();
+                        depth += 1;
+                    } else {
+                        self.cursor.bump();
+                    }
+                }
+                if depth > 0 {
+                    let span = Span {
+                        start,
+                        end: self.cursor.pos(),
+                    };
+                    self.report_error(span, "unterminated block comment".to_string());
+                }
+                // Recursively get next token (comments are not returned)
+                self.next().unwrap()
+            }
+            _ => self.make_token(TokenKind::Slash, start, self.cursor.pos()),
         }
     }
 
@@ -305,16 +351,390 @@ impl<'src> Lexer<'src> {
             self.make_token(TokenKind::Dot, start, self.cursor.pos())
         }
     }
+
+    /// Scan interpreted string "..."
+    fn scan_string(&mut self, start: usize) -> Token {
+        self.cursor.bump(); // consume opening "
+
+        loop {
+            match self.cursor.current() {
+                None => {
+                    // Unterminated string
+                    let end = self.cursor.pos();
+                    self.report_error(
+                        Span { start, end },
+                        "unterminated string literal".to_string(),
+                    );
+                    return self.make_token_with_literal(TokenKind::StringLit, start, end);
+                }
+                Some('"') => {
+                    // Found closing quote
+                    self.cursor.bump();
+                    let end = self.cursor.pos();
+                    return self.make_token_with_literal(TokenKind::StringLit, start, end);
+                }
+                Some('\\') => {
+                    // Escape sequence - skip next character
+                    self.cursor.bump();
+                    if self.cursor.current().is_some() {
+                        self.cursor.bump();
+                    }
+                }
+                Some('\n') | Some('\r') => {
+                    // Unescaped newline in interpreted string
+                    let end = self.cursor.pos();
+                    self.report_error(
+                        Span { start, end },
+                        "unterminated string literal (newline in string)".to_string(),
+                    );
+                    return self.make_token_with_literal(TokenKind::StringLit, start, end);
+                }
+                Some(_) => {
+                    self.cursor.bump();
+                }
+            }
+        }
+    }
+
+    /// Scan raw string `...`
+    fn scan_raw_string(&mut self, start: usize) -> Token {
+        self.cursor.bump(); // consume opening `
+
+        loop {
+            match self.cursor.current() {
+                None => {
+                    // Unterminated raw string
+                    let end = self.cursor.pos();
+                    self.report_error(
+                        Span { start, end },
+                        "unterminated raw string literal".to_string(),
+                    );
+                    return self.make_token_with_literal(TokenKind::StringLit, start, end);
+                }
+                Some('`') => {
+                    // Found closing backtick
+                    self.cursor.bump();
+                    let end = self.cursor.pos();
+                    return self.make_token_with_literal(TokenKind::StringLit, start, end);
+                }
+                Some(_) => {
+                    // Raw strings can contain any character including newlines
+                    self.cursor.bump();
+                }
+            }
+        }
+    }
+
+    /// Scan character literal '...'
+    fn scan_char(&mut self, start: usize) -> Token {
+        self.cursor.bump(); // consume opening '
+
+        let mut char_count = 0;
+
+        loop {
+            match self.cursor.current() {
+                None => {
+                    // Unterminated character literal
+                    let end = self.cursor.pos();
+                    self.report_error(
+                        Span { start, end },
+                        "unterminated character literal".to_string(),
+                    );
+                    return self.make_token_with_literal(TokenKind::CharLit, start, end);
+                }
+                Some('\'') => {
+                    // Found closing quote
+                    self.cursor.bump();
+                    let end = self.cursor.pos();
+
+                    // Check for empty character literal
+                    if char_count == 0 {
+                        self.report_error(
+                            Span { start, end },
+                            "empty character literal".to_string(),
+                        );
+                    }
+
+                    return self.make_token_with_literal(TokenKind::CharLit, start, end);
+                }
+                Some('\\') => {
+                    // Escape sequence
+                    self.cursor.bump();
+                    if self.cursor.current().is_some() {
+                        self.cursor.bump();
+                        char_count += 1;
+                    }
+                }
+                Some('\n') | Some('\r') => {
+                    // Unescaped newline in character literal
+                    let end = self.cursor.pos();
+                    self.report_error(
+                        Span { start, end },
+                        "unterminated character literal (newline in character)".to_string(),
+                    );
+                    return self.make_token_with_literal(TokenKind::CharLit, start, end);
+                }
+                Some(_) => {
+                    self.cursor.bump();
+                    char_count += 1;
+                }
+            }
+        }
+    }
+
+    /// Skip line comment // ...
+    fn skip_line_comment(&mut self) {
+        // Already consumed //
+        while let Some(ch) = self.cursor.current() {
+            self.cursor.bump();
+            if ch == '\n' {
+                break;
+            }
+        }
+    }
+
+    /// Skip block comment /* ... */
+    fn skip_block_comment(&mut self) -> Result<(), Span> {
+        let start = self.cursor.pos() - 2; // /* position
+                                           // Already consumed /*
+
+        loop {
+            match self.cursor.current() {
+                None => {
+                    // Unterminated block comment
+                    let end = self.cursor.pos();
+                    return Err(Span { start, end });
+                }
+                Some('*') => {
+                    self.cursor.bump();
+                    if self.cursor.current() == Some('/') {
+                        self.cursor.bump();
+                        return Ok(());
+                    }
+                }
+                Some(_) => {
+                    self.cursor.bump();
+                }
+            }
+        }
+    }
+
+    /// Scan decimal digits (with underscores)
+    fn scan_decimal_digits(&mut self) {
+        while let Some(ch) = self.cursor.current() {
+            if ch.is_ascii_digit() || ch == '_' {
+                self.cursor.bump();
+            } else {
+                break;
+            }
+        }
+    }
+
+    /// Scan hex digits, return true if at least one digit found
+    fn scan_hex_digits(&mut self) -> bool {
+        let mut has_digit = false;
+        while let Some(ch) = self.cursor.current() {
+            if ch.is_ascii_hexdigit() || ch == '_' {
+                if ch != '_' {
+                    has_digit = true;
+                }
+                self.cursor.bump();
+            } else {
+                break;
+            }
+        }
+        has_digit
+    }
+
+    /// Scan octal digits, return true if at least one digit found
+    fn scan_octal_digits(&mut self) -> bool {
+        let mut has_digit = false;
+        while let Some(ch) = self.cursor.current() {
+            if matches!(ch, '0'..='7' | '_') {
+                if ch != '_' {
+                    has_digit = true;
+                }
+                self.cursor.bump();
+            } else {
+                break;
+            }
+        }
+        has_digit
+    }
+
+    /// Scan binary digits, return true if at least one digit found
+    fn scan_binary_digits(&mut self) -> bool {
+        let mut has_digit = false;
+        while let Some(ch) = self.cursor.current() {
+            if matches!(ch, '0' | '1' | '_') {
+                if ch != '_' {
+                    has_digit = true;
+                }
+                self.cursor.bump();
+            } else {
+                break;
+            }
+        }
+        has_digit
+    }
+
+    /// Scan exponent part e/E[+/-]digits
+    fn scan_exponent(&mut self) {
+        if matches!(self.cursor.current(), Some('e') | Some('E')) {
+            self.cursor.bump();
+
+            // Optional sign
+            if matches!(self.cursor.current(), Some('+') | Some('-')) {
+                self.cursor.bump();
+            }
+
+            // Exponent digits
+            self.scan_decimal_digits();
+        }
+    }
+
+    /// Finish number scanning and create token
+    fn finish_number(&mut self, start: usize, kind: TokenKind) -> Token {
+        let end = self.cursor.pos();
+        self.make_token_with_literal(kind, start, end)
+    }
+
+    /// Scan hex number 0x...
+    fn scan_hex_number(&mut self, start: usize) -> Token {
+        self.cursor.bump(); // consume 0
+        self.cursor.bump(); // consume x or X
+
+        if !self.scan_hex_digits() {
+            let end = self.cursor.pos();
+            self.report_error(
+                Span { start, end },
+                "invalid hexadecimal number: missing digits".to_string(),
+            );
+        }
+
+        self.finish_number(start, TokenKind::IntLit)
+    }
+
+    /// Scan octal number 0o...
+    fn scan_octal_number(&mut self, start: usize) -> Token {
+        self.cursor.bump(); // consume 0
+        self.cursor.bump(); // consume o or O
+
+        if !self.scan_octal_digits() {
+            let end = self.cursor.pos();
+            self.report_error(
+                Span { start, end },
+                "invalid octal number: missing digits".to_string(),
+            );
+        }
+
+        self.finish_number(start, TokenKind::IntLit)
+    }
+
+    /// Scan binary number 0b...
+    fn scan_binary_number(&mut self, start: usize) -> Token {
+        self.cursor.bump(); // consume 0
+        self.cursor.bump(); // consume b or B
+
+        if !self.scan_binary_digits() {
+            let end = self.cursor.pos();
+            self.report_error(
+                Span { start, end },
+                "invalid binary number: missing digits".to_string(),
+            );
+        }
+
+        self.finish_number(start, TokenKind::IntLit)
+    }
+
+    /// Scan number literal
+    fn scan_number(&mut self, start: usize) -> Token {
+        // Check for special base prefixes
+        if self.cursor.current() == Some('0') {
+            match self.cursor.peek() {
+                Some('x') | Some('X') => return self.scan_hex_number(start),
+                Some('o') | Some('O') => return self.scan_octal_number(start),
+                Some('b') | Some('B') => return self.scan_binary_number(start),
+                Some('0'..='9') | Some('_') | Some('.') | Some('e') | Some('E') | Some('i') => {
+                    // Continue scanning as decimal/float/imag
+                }
+                _ => {
+                    // Just 0
+                    self.cursor.bump();
+                    return self.finish_number(start, TokenKind::IntLit);
+                }
+            }
+        }
+
+        // Scan decimal digits
+        self.scan_decimal_digits();
+
+        // Check for float/imaginary suffixes
+        match self.cursor.current() {
+            Some('.') => {
+                // Could be float, but check for ... (ellipsis)
+                if self.cursor.peek() == Some('.') {
+                    // It's range operator, not float
+                    return self.finish_number(start, TokenKind::IntLit);
+                }
+                self.cursor.bump(); // consume .
+                self.scan_decimal_digits(); // fractional part
+                self.scan_exponent(); // optional exponent
+                self.finish_number(start, TokenKind::FloatLit)
+            }
+            Some('e') | Some('E') => {
+                self.scan_exponent();
+                self.finish_number(start, TokenKind::FloatLit)
+            }
+            Some('i') => {
+                self.cursor.bump();
+                self.finish_number(start, TokenKind::ImagLit)
+            }
+            _ => self.finish_number(start, TokenKind::IntLit),
+        }
+    }
 }
 
 impl<'src> Iterator for Lexer<'src> {
     type Item = Token;
 
     fn next(&mut self) -> Option<Self::Item> {
-        // Skip whitespace
-        self.skip_whitespace();
+        // Skip whitespace and comments
+        loop {
+            self.skip_whitespace();
 
-        // Check for EOF
+            match self.cursor.current() {
+                None => {
+                    let pos = self.cursor.pos();
+                    return Some(self.make_token(TokenKind::Eof, pos, pos));
+                }
+
+                Some('/') => {
+                    if self.cursor.peek() == Some('/') {
+                        // Line comment
+                        self.cursor.bump(); // consume first /
+                        self.cursor.bump(); // consume second /
+                        self.skip_line_comment();
+                        continue; // Go back to skip whitespace
+                    } else if self.cursor.peek() == Some('*') {
+                        // Block comment
+                        self.cursor.bump(); // consume /
+                        self.cursor.bump(); // consume *
+                        if let Err(span) = self.skip_block_comment() {
+                            self.report_error(span, "unterminated block comment".to_string());
+                        }
+                        continue; // Go back to skip whitespace
+                    } else {
+                        // It's the / operator
+                        break;
+                    }
+                }
+
+                _ => break, // Not whitespace or comment
+            }
+        }
+
+        // Check for EOF after skipping
         if self.cursor.is_eof() {
             let pos = self.cursor.pos();
             return Some(self.make_token(TokenKind::Eof, pos, pos));
@@ -326,6 +746,16 @@ impl<'src> Iterator for Lexer<'src> {
         let token = match ch {
             // Identifiers and keywords
             'a'..='z' | 'A'..='Z' | '_' => self.scan_identifier(start),
+
+            // Numbers
+            '0'..='9' => self.scan_number(start),
+
+            // String literals
+            '"' => self.scan_string(start),
+            '`' => self.scan_raw_string(start),
+
+            // Character literal
+            '\'' => self.scan_char(start),
 
             // Operators
             '+' => self.scan_plus(start),
@@ -356,10 +786,13 @@ impl<'src> Iterator for Lexer<'src> {
             // Unicode identifiers
             ch if is_xid_start(ch) => self.scan_identifier(start),
 
-            // Unknown character
+            // Illegal character
             _ => {
-                let pos = self.cursor.pos();
-                self.make_token(TokenKind::Eof, pos, pos)
+                self.cursor.bump();
+                let end = self.cursor.pos();
+                let span = Span { start, end };
+                self.report_error(span, format!("illegal character: {:?}", ch));
+                self.make_token(TokenKind::Illegal, start, end)
             }
         };
 
@@ -589,5 +1022,279 @@ mod tests {
         assert_eq!(lexer.next().unwrap().kind, TokenKind::Dot);
         assert_eq!(lexer.next().unwrap().kind, TokenKind::Dot);
         assert_eq!(lexer.next().unwrap().kind, TokenKind::Ellipsis);
+    }
+
+    #[test]
+    fn test_skip_line_comment() {
+        let source = "package // this is a comment\nmain";
+        let mut lexer = Lexer::new(source);
+
+        assert_eq!(lexer.next().unwrap().kind, TokenKind::Package);
+        assert_eq!(lexer.next().unwrap().kind, TokenKind::Ident);
+        assert_eq!(lexer.next().unwrap().kind, TokenKind::Eof);
+    }
+
+    #[test]
+    fn test_skip_block_comment() {
+        let source = "func /* block comment */ main";
+        let mut lexer = Lexer::new(source);
+
+        assert_eq!(lexer.next().unwrap().kind, TokenKind::Func);
+        assert_eq!(lexer.next().unwrap().kind, TokenKind::Ident);
+    }
+
+    #[test]
+    fn test_skip_multiline_block_comment() {
+        let source = "package /*\nmultiline\ncomment\n*/ main";
+        let mut lexer = Lexer::new(source);
+
+        assert_eq!(lexer.next().unwrap().kind, TokenKind::Package);
+        assert_eq!(lexer.next().unwrap().kind, TokenKind::Ident);
+    }
+
+    #[test]
+    fn test_unterminated_block_comment() {
+        let source = "package /* unterminated";
+        let mut lexer = Lexer::new(source);
+
+        assert_eq!(lexer.next().unwrap().kind, TokenKind::Package);
+        assert_eq!(lexer.next().unwrap().kind, TokenKind::Eof);
+        assert_eq!(lexer.errors().len(), 1);
+        assert!(lexer.errors()[0].message.contains("unterminated"));
+    }
+
+    #[test]
+    fn test_comments_not_in_strings() {
+        let source = r#""this // is not a comment""#;
+        let mut lexer = Lexer::new(source);
+
+        let token = lexer.next().unwrap();
+        assert_eq!(token.kind, TokenKind::StringLit);
+    }
+
+    #[test]
+    fn test_illegal_character() {
+        let source = "package @ main";
+        let mut lexer = Lexer::new(source);
+
+        assert_eq!(lexer.next().unwrap().kind, TokenKind::Package);
+        assert_eq!(lexer.next().unwrap().kind, TokenKind::Illegal);
+        assert_eq!(lexer.next().unwrap().kind, TokenKind::Ident);
+        assert_eq!(lexer.errors().len(), 1);
+        assert!(lexer.errors()[0].message.contains("illegal"));
+    }
+
+    #[test]
+    fn test_multiple_errors() {
+        let source = "@ # $ func";
+        let mut lexer = Lexer::new(source);
+
+        assert_eq!(lexer.next().unwrap().kind, TokenKind::Illegal);
+        assert_eq!(lexer.next().unwrap().kind, TokenKind::Illegal);
+        assert_eq!(lexer.next().unwrap().kind, TokenKind::Illegal);
+        assert_eq!(lexer.next().unwrap().kind, TokenKind::Func);
+        assert_eq!(lexer.errors().len(), 3);
+    }
+
+    #[test]
+    fn test_scan_decimal_integers() {
+        let source = "0 42 1000 1_000_000";
+        let mut lexer = Lexer::new(source);
+
+        for _ in 0..4 {
+            let token = lexer.next().unwrap();
+            assert_eq!(token.kind, TokenKind::IntLit);
+            assert!(token.literal.is_some());
+        }
+    }
+
+    #[test]
+    fn test_scan_hex_numbers() {
+        let source = "0x0 0x2A 0X2a 0x1_FF";
+        let mut lexer = Lexer::new(source);
+
+        for _ in 0..4 {
+            let token = lexer.next().unwrap();
+            assert_eq!(token.kind, TokenKind::IntLit);
+            let literal = token.literal.as_ref().unwrap();
+            assert!(literal.starts_with("0x") || literal.starts_with("0X"));
+        }
+    }
+
+    #[test]
+    fn test_scan_octal_numbers() {
+        let source = "0o0 0o52 0O77";
+        let mut lexer = Lexer::new(source);
+
+        for _ in 0..3 {
+            let token = lexer.next().unwrap();
+            assert_eq!(token.kind, TokenKind::IntLit);
+        }
+    }
+
+    #[test]
+    fn test_scan_binary_numbers() {
+        let source = "0b0 0b101010 0B1111";
+        let mut lexer = Lexer::new(source);
+
+        for _ in 0..3 {
+            let token = lexer.next().unwrap();
+            assert_eq!(token.kind, TokenKind::IntLit);
+        }
+    }
+
+    #[test]
+    fn test_scan_float_literals() {
+        let source = "0.5 3.14 1.0 0.";
+        let mut lexer = Lexer::new(source);
+
+        for _ in 0..4 {
+            let token = lexer.next().unwrap();
+            assert_eq!(token.kind, TokenKind::FloatLit);
+        }
+    }
+
+    #[test]
+    fn test_scan_scientific_notation() {
+        let source = "1e10 1.5e10 1E-5 1.5E+10";
+        let mut lexer = Lexer::new(source);
+
+        for _ in 0..4 {
+            let token = lexer.next().unwrap();
+            assert_eq!(token.kind, TokenKind::FloatLit);
+        }
+    }
+
+    #[test]
+    fn test_scan_imaginary_literals() {
+        let source = "0i 3.14i 1e10i";
+        let mut lexer = Lexer::new(source);
+
+        for _ in 0..3 {
+            let token = lexer.next().unwrap();
+            assert_eq!(token.kind, TokenKind::ImagLit);
+        }
+    }
+
+    #[test]
+    fn test_invalid_hex_number() {
+        let source = "0x";
+        let mut lexer = Lexer::new(source);
+
+        let token = lexer.next().unwrap();
+        assert_eq!(token.kind, TokenKind::IntLit);
+        assert_eq!(lexer.errors().len(), 1);
+    }
+
+    #[test]
+    fn test_error_recovery_continues_scanning() {
+        let source = "func @ main ( ) { }";
+        let mut lexer = Lexer::new(source);
+
+        let mut token_kinds = vec![];
+        for token in lexer.by_ref() {
+            if token.kind == TokenKind::Eof {
+                break;
+            }
+            token_kinds.push(token.kind);
+        }
+
+        assert_eq!(token_kinds[0], TokenKind::Func);
+        assert_eq!(token_kinds[1], TokenKind::Illegal);
+        assert_eq!(token_kinds[2], TokenKind::Ident);
+        assert_eq!(token_kinds[3], TokenKind::LParen);
+        assert!(lexer.errors().len() > 0);
+    }
+
+    #[test]
+    fn test_scan_interpreted_string() {
+        let source = r#""hello""#;
+        let mut lexer = Lexer::new(source);
+
+        let token = lexer.next().unwrap();
+        assert_eq!(token.kind, TokenKind::StringLit);
+        assert_eq!(token.literal, Some(r#""hello""#.to_string()));
+    }
+
+    #[test]
+    fn test_scan_string_with_escapes() {
+        let source = r#""hello\nworld\t""#;
+        let mut lexer = Lexer::new(source);
+
+        let token = lexer.next().unwrap();
+        assert_eq!(token.kind, TokenKind::StringLit);
+        // Literal preserves escape sequences
+        assert_eq!(token.literal, Some(r#""hello\nworld\t""#.to_string()));
+    }
+
+    #[test]
+    fn test_scan_raw_string() {
+        let source = "`raw string`";
+        let mut lexer = Lexer::new(source);
+
+        let token = lexer.next().unwrap();
+        assert_eq!(token.kind, TokenKind::StringLit);
+        assert_eq!(token.literal, Some("`raw string`".to_string()));
+    }
+
+    #[test]
+    fn test_scan_raw_string_multiline() {
+        let source = "`line1\nline2\nline3`";
+        let mut lexer = Lexer::new(source);
+
+        let token = lexer.next().unwrap();
+        assert_eq!(token.kind, TokenKind::StringLit);
+        assert!(token.literal.unwrap().contains('\n'));
+    }
+
+    #[test]
+    fn test_scan_character_literal() {
+        let source = "'a' '\\n' '中'";
+        let mut lexer = Lexer::new(source);
+
+        let tok1 = lexer.next().unwrap();
+        assert_eq!(tok1.kind, TokenKind::CharLit);
+        assert_eq!(tok1.literal, Some("'a'".to_string()));
+
+        let tok2 = lexer.next().unwrap();
+        assert_eq!(tok2.kind, TokenKind::CharLit);
+        assert_eq!(tok2.literal, Some("'\\n'".to_string()));
+
+        let tok3 = lexer.next().unwrap();
+        assert_eq!(tok3.kind, TokenKind::CharLit);
+        assert_eq!(tok3.literal, Some("'中'".to_string()));
+    }
+
+    #[test]
+    fn test_unterminated_string() {
+        let source = r#""unterminated"#;
+        let mut lexer = Lexer::new(source);
+
+        let token = lexer.next().unwrap();
+        assert_eq!(token.kind, TokenKind::StringLit);
+        assert_eq!(lexer.errors().len(), 1);
+        assert!(lexer.errors()[0].message.contains("unterminated"));
+    }
+
+    #[test]
+    fn test_string_with_newline() {
+        let source = "\"line1\nline2\"";
+        let mut lexer = Lexer::new(source);
+
+        let token = lexer.next().unwrap();
+        assert_eq!(token.kind, TokenKind::StringLit);
+        assert_eq!(lexer.errors().len(), 1);
+        assert!(lexer.errors()[0].message.contains("newline"));
+    }
+
+    #[test]
+    fn test_empty_char_literal() {
+        let source = "''";
+        let mut lexer = Lexer::new(source);
+
+        let token = lexer.next().unwrap();
+        assert_eq!(token.kind, TokenKind::CharLit);
+        assert_eq!(lexer.errors().len(), 1);
+        assert!(lexer.errors()[0].message.contains("empty"));
     }
 }
