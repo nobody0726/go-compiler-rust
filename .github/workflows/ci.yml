@@ -51,6 +51,10 @@ jobs:
     strategy:
       matrix:
         rust: [stable, 1.75.0]
+    env:
+      # `rust-toolchain.toml` pins 1.75.0 locally; this override makes the
+      # matrix actually exercise each listed toolchain instead of always 1.75.0.
+      RUSTUP_TOOLCHAIN: ${{ matrix.rust }}
     steps:
       - uses: actions/checkout@v4
 
@@ -66,7 +70,7 @@ jobs:
         run: cargo build --verbose
 
       - name: Run tests
-        run: cargo test --verbose --all
+        run: cargo test --verbose --workspace
 
       - name: Build release
         run: cargo build --release --verbose
@@ -75,6 +79,10 @@ jobs:
   coverage:
     name: Code Coverage
     runs-on: ubuntu-latest
+    # Coverage is informational for now and depends on Codecov config, so a
+    # failure here must not block the rest of CI.
+    continue-on-error: true
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
 
