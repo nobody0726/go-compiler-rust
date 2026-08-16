@@ -125,9 +125,11 @@ impl<'src> Iterator for Lexer<'src> {
             '{' => self.scan_single_char(start, TokenKind::LBrace),
             '}' => self.scan_single_char(start, TokenKind::RBrace),
             ',' => self.scan_single_char(start, TokenKind::Comma),
+            '.' => self.scan_single_char(start, TokenKind::Dot),
             ';' => self.scan_single_char(start, TokenKind::Semicolon),
+            ':' => self.scan_single_char(start, TokenKind::Colon),
 
-            // Note: '.', ':', and operators handled in next task
+            // Operators handled in next task
 
             // Unicode identifiers
             ch if is_xid_start(ch) => self.scan_identifier(start),
@@ -240,7 +242,7 @@ mod tests {
 
     #[test]
     fn test_scan_simple_delimiters() {
-        let source = "()[]{},;";
+        let source = "()[]{},.;:";
         let mut lexer = Lexer::new(source);
 
         let expected = [
@@ -251,7 +253,9 @@ mod tests {
             TokenKind::LBrace,
             TokenKind::RBrace,
             TokenKind::Comma,
+            TokenKind::Dot,
             TokenKind::Semicolon,
+            TokenKind::Colon,
         ];
 
         for expected_kind in expected.iter() {
