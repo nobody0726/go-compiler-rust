@@ -88,6 +88,13 @@ impl<'src> Lexer<'src> {
             literal: Some(literal.to_string()),
         }
     }
+
+    /// Scan a single-character token
+    fn scan_single_char(&mut self, start: usize, kind: TokenKind) -> Token {
+        self.cursor.bump();
+        let end = self.cursor.pos();
+        self.make_token(kind, start, end)
+    }
 }
 
 impl<'src> Iterator for Lexer<'src> {
@@ -109,6 +116,18 @@ impl<'src> Iterator for Lexer<'src> {
         let token = match ch {
             // Identifiers and keywords
             'a'..='z' | 'A'..='Z' | '_' => self.scan_identifier(start),
+
+            // Simple delimiters
+            '(' => self.scan_single_char(start, TokenKind::LParen),
+            ')' => self.scan_single_char(start, TokenKind::RParen),
+            '[' => self.scan_single_char(start, TokenKind::LBrack),
+            ']' => self.scan_single_char(start, TokenKind::RBrack),
+            '{' => self.scan_single_char(start, TokenKind::LBrace),
+            '}' => self.scan_single_char(start, TokenKind::RBrace),
+            ',' => self.scan_single_char(start, TokenKind::Comma),
+            ';' => self.scan_single_char(start, TokenKind::Semicolon),
+
+            // Note: '.', ':', and operators handled in next task
 
             // Unicode identifiers
             ch if is_xid_start(ch) => self.scan_identifier(start),
@@ -216,6 +235,29 @@ mod tests {
         for _ in 0..4 {
             let token = lexer.next().unwrap();
             assert_eq!(token.kind, TokenKind::Ident);
+        }
+    }
+
+    #[test]
+    fn test_scan_simple_delimiters() {
+        let source = "()[]{},;";
+        let mut lexer = Lexer::new(source);
+
+        let expected = [
+            TokenKind::LParen,
+            TokenKind::RParen,
+            TokenKind::LBrack,
+            TokenKind::RBrack,
+            TokenKind::LBrace,
+            TokenKind::RBrace,
+            TokenKind::Comma,
+            TokenKind::Semicolon,
+        ];
+
+        for expected_kind in expected.iter() {
+            let token = lexer.next().unwrap();
+            assert_eq!(token.kind, *expected_kind);
+            assert_eq!(token.literal, None);
         }
     }
 }
