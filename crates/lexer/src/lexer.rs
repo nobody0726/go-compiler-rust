@@ -147,52 +147,11 @@ impl<'src> Lexer<'src> {
     /// Scan / or /=
     fn scan_slash(&mut self, start: usize) -> Token {
         self.cursor.bump();
-        match self.cursor.current() {
-            Some('=') => {
-                self.cursor.bump();
-                self.make_token(TokenKind::SlashEq, start, self.cursor.pos())
-            }
-            Some('/') => {
-                // Line comment - skip to end of line
-                self.cursor.bump();
-                while let Some(ch) = self.cursor.current() {
-                    if ch == '\n' {
-                        break;
-                    }
-                    self.cursor.bump();
-                }
-                // Recursively get next token (comments are not returned)
-                self.next().unwrap()
-            }
-            Some('*') => {
-                // Block comment - skip to */
-                self.cursor.bump();
-                let mut depth = 1;
-                while depth > 0 && !self.cursor.is_eof() {
-                    if self.cursor.current() == Some('*') && self.cursor.peek() == Some('/') {
-                        self.cursor.bump();
-                        self.cursor.bump();
-                        depth -= 1;
-                    } else if self.cursor.current() == Some('/') && self.cursor.peek() == Some('*')
-                    {
-                        self.cursor.bump();
-                        self.cursor.bump();
-                        depth += 1;
-                    } else {
-                        self.cursor.bump();
-                    }
-                }
-                if depth > 0 {
-                    let span = Span {
-                        start,
-                        end: self.cursor.pos(),
-                    };
-                    self.report_error(span, "unterminated block comment".to_string());
-                }
-                // Recursively get next token (comments are not returned)
-                self.next().unwrap()
-            }
-            _ => self.make_token(TokenKind::Slash, start, self.cursor.pos()),
+        if self.cursor.current() == Some('=') {
+            self.cursor.bump();
+            self.make_token(TokenKind::SlashEq, start, self.cursor.pos())
+        } else {
+            self.make_token(TokenKind::Slash, start, self.cursor.pos())
         }
     }
 
@@ -680,11 +639,25 @@ impl<'src> Lexer<'src> {
                 self.cursor.bump(); // consume .
                 self.scan_decimal_digits(); // fractional part
                 self.scan_exponent(); // optional exponent
-                self.finish_number(start, TokenKind::FloatLit)
+
+                // Check for imaginary suffix after float
+                if self.cursor.current() == Some('i') {
+                    self.cursor.bump();
+                    self.finish_number(start, TokenKind::ImagLit)
+                } else {
+                    self.finish_number(start, TokenKind::FloatLit)
+                }
             }
             Some('e') | Some('E') => {
                 self.scan_exponent();
-                self.finish_number(start, TokenKind::FloatLit)
+
+                // Check for imaginary suffix after exponent
+                if self.cursor.current() == Some('i') {
+                    self.cursor.bump();
+                    self.finish_number(start, TokenKind::ImagLit)
+                } else {
+                    self.finish_number(start, TokenKind::FloatLit)
+                }
             }
             Some('i') => {
                 self.cursor.bump();
