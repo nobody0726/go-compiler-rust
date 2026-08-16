@@ -95,6 +95,216 @@ impl<'src> Lexer<'src> {
         let end = self.cursor.pos();
         self.make_token(kind, start, end)
     }
+
+    /// Scan + or += or ++
+    fn scan_plus(&mut self, start: usize) -> Token {
+        self.cursor.bump();
+        match self.cursor.current() {
+            Some('=') => {
+                self.cursor.bump();
+                self.make_token(TokenKind::PlusEq, start, self.cursor.pos())
+            }
+            Some('+') => {
+                self.cursor.bump();
+                self.make_token(TokenKind::PlusPlus, start, self.cursor.pos())
+            }
+            _ => self.make_token(TokenKind::Plus, start, self.cursor.pos()),
+        }
+    }
+
+    /// Scan - or -= or --
+    fn scan_minus(&mut self, start: usize) -> Token {
+        self.cursor.bump();
+        match self.cursor.current() {
+            Some('=') => {
+                self.cursor.bump();
+                self.make_token(TokenKind::MinusEq, start, self.cursor.pos())
+            }
+            Some('-') => {
+                self.cursor.bump();
+                self.make_token(TokenKind::MinusMinus, start, self.cursor.pos())
+            }
+            _ => self.make_token(TokenKind::Minus, start, self.cursor.pos()),
+        }
+    }
+
+    /// Scan * or *=
+    fn scan_star(&mut self, start: usize) -> Token {
+        self.cursor.bump();
+        if self.cursor.current() == Some('=') {
+            self.cursor.bump();
+            self.make_token(TokenKind::StarEq, start, self.cursor.pos())
+        } else {
+            self.make_token(TokenKind::Star, start, self.cursor.pos())
+        }
+    }
+
+    /// Scan / or /=
+    fn scan_slash(&mut self, start: usize) -> Token {
+        self.cursor.bump();
+        if self.cursor.current() == Some('=') {
+            self.cursor.bump();
+            self.make_token(TokenKind::SlashEq, start, self.cursor.pos())
+        } else {
+            self.make_token(TokenKind::Slash, start, self.cursor.pos())
+        }
+    }
+
+    /// Scan % or %=
+    fn scan_percent(&mut self, start: usize) -> Token {
+        self.cursor.bump();
+        if self.cursor.current() == Some('=') {
+            self.cursor.bump();
+            self.make_token(TokenKind::PercentEq, start, self.cursor.pos())
+        } else {
+            self.make_token(TokenKind::Percent, start, self.cursor.pos())
+        }
+    }
+
+    /// Scan & or &= or && or &^ or &^=
+    fn scan_ampersand(&mut self, start: usize) -> Token {
+        self.cursor.bump();
+        match self.cursor.current() {
+            Some('=') => {
+                self.cursor.bump();
+                self.make_token(TokenKind::AndEq, start, self.cursor.pos())
+            }
+            Some('&') => {
+                self.cursor.bump();
+                self.make_token(TokenKind::AndAnd, start, self.cursor.pos())
+            }
+            Some('^') => {
+                self.cursor.bump();
+                if self.cursor.current() == Some('=') {
+                    self.cursor.bump();
+                    self.make_token(TokenKind::AndNotEq, start, self.cursor.pos())
+                } else {
+                    self.make_token(TokenKind::AndNot, start, self.cursor.pos())
+                }
+            }
+            _ => self.make_token(TokenKind::And, start, self.cursor.pos()),
+        }
+    }
+
+    /// Scan | or |= or ||
+    fn scan_pipe(&mut self, start: usize) -> Token {
+        self.cursor.bump();
+        match self.cursor.current() {
+            Some('=') => {
+                self.cursor.bump();
+                self.make_token(TokenKind::OrEq, start, self.cursor.pos())
+            }
+            Some('|') => {
+                self.cursor.bump();
+                self.make_token(TokenKind::OrOr, start, self.cursor.pos())
+            }
+            _ => self.make_token(TokenKind::Or, start, self.cursor.pos()),
+        }
+    }
+
+    /// Scan ^ or ^=
+    fn scan_caret(&mut self, start: usize) -> Token {
+        self.cursor.bump();
+        if self.cursor.current() == Some('=') {
+            self.cursor.bump();
+            self.make_token(TokenKind::CaretEq, start, self.cursor.pos())
+        } else {
+            self.make_token(TokenKind::Caret, start, self.cursor.pos())
+        }
+    }
+
+    /// Scan < or <= or << or <<= or <-
+    fn scan_less(&mut self, start: usize) -> Token {
+        self.cursor.bump();
+        match self.cursor.current() {
+            Some('=') => {
+                self.cursor.bump();
+                self.make_token(TokenKind::LtEq, start, self.cursor.pos())
+            }
+            Some('<') => {
+                self.cursor.bump();
+                if self.cursor.current() == Some('=') {
+                    self.cursor.bump();
+                    self.make_token(TokenKind::ShlEq, start, self.cursor.pos())
+                } else {
+                    self.make_token(TokenKind::Shl, start, self.cursor.pos())
+                }
+            }
+            Some('-') => {
+                self.cursor.bump();
+                self.make_token(TokenKind::Arrow, start, self.cursor.pos())
+            }
+            _ => self.make_token(TokenKind::Lt, start, self.cursor.pos()),
+        }
+    }
+
+    /// Scan > or >= or >> or >>=
+    fn scan_greater(&mut self, start: usize) -> Token {
+        self.cursor.bump();
+        match self.cursor.current() {
+            Some('=') => {
+                self.cursor.bump();
+                self.make_token(TokenKind::GtEq, start, self.cursor.pos())
+            }
+            Some('>') => {
+                self.cursor.bump();
+                if self.cursor.current() == Some('=') {
+                    self.cursor.bump();
+                    self.make_token(TokenKind::ShrEq, start, self.cursor.pos())
+                } else {
+                    self.make_token(TokenKind::Shr, start, self.cursor.pos())
+                }
+            }
+            _ => self.make_token(TokenKind::Gt, start, self.cursor.pos()),
+        }
+    }
+
+    /// Scan = or ==
+    fn scan_equal(&mut self, start: usize) -> Token {
+        self.cursor.bump();
+        if self.cursor.current() == Some('=') {
+            self.cursor.bump();
+            self.make_token(TokenKind::Eq, start, self.cursor.pos())
+        } else {
+            self.make_token(TokenKind::Assign, start, self.cursor.pos())
+        }
+    }
+
+    /// Scan ! or !=
+    fn scan_exclamation(&mut self, start: usize) -> Token {
+        self.cursor.bump();
+        if self.cursor.current() == Some('=') {
+            self.cursor.bump();
+            self.make_token(TokenKind::NotEq, start, self.cursor.pos())
+        } else {
+            self.make_token(TokenKind::Not, start, self.cursor.pos())
+        }
+    }
+
+    /// Scan : or :=
+    fn scan_colon(&mut self, start: usize) -> Token {
+        self.cursor.bump();
+        if self.cursor.current() == Some('=') {
+            self.cursor.bump();
+            self.make_token(TokenKind::Define, start, self.cursor.pos())
+        } else {
+            self.make_token(TokenKind::Colon, start, self.cursor.pos())
+        }
+    }
+
+    /// Scan . or ...
+    fn scan_dot(&mut self, start: usize) -> Token {
+        self.cursor.bump();
+
+        // Check for ...
+        if self.cursor.current() == Some('.') && self.cursor.peek() == Some('.') {
+            self.cursor.bump();
+            self.cursor.bump();
+            self.make_token(TokenKind::Ellipsis, start, self.cursor.pos())
+        } else {
+            self.make_token(TokenKind::Dot, start, self.cursor.pos())
+        }
+    }
 }
 
 impl<'src> Iterator for Lexer<'src> {
@@ -117,6 +327,22 @@ impl<'src> Iterator for Lexer<'src> {
             // Identifiers and keywords
             'a'..='z' | 'A'..='Z' | '_' => self.scan_identifier(start),
 
+            // Operators
+            '+' => self.scan_plus(start),
+            '-' => self.scan_minus(start),
+            '*' => self.scan_star(start),
+            '/' => self.scan_slash(start),
+            '%' => self.scan_percent(start),
+            '&' => self.scan_ampersand(start),
+            '|' => self.scan_pipe(start),
+            '^' => self.scan_caret(start),
+            '<' => self.scan_less(start),
+            '>' => self.scan_greater(start),
+            '=' => self.scan_equal(start),
+            '!' => self.scan_exclamation(start),
+            ':' => self.scan_colon(start),
+            '.' => self.scan_dot(start),
+
             // Simple delimiters
             '(' => self.scan_single_char(start, TokenKind::LParen),
             ')' => self.scan_single_char(start, TokenKind::RParen),
@@ -125,16 +351,12 @@ impl<'src> Iterator for Lexer<'src> {
             '{' => self.scan_single_char(start, TokenKind::LBrace),
             '}' => self.scan_single_char(start, TokenKind::RBrace),
             ',' => self.scan_single_char(start, TokenKind::Comma),
-            '.' => self.scan_single_char(start, TokenKind::Dot),
             ';' => self.scan_single_char(start, TokenKind::Semicolon),
-            ':' => self.scan_single_char(start, TokenKind::Colon),
-
-            // Operators handled in next task
 
             // Unicode identifiers
             ch if is_xid_start(ch) => self.scan_identifier(start),
 
-            // Unknown character - will handle in later tasks
+            // Unknown character
             _ => {
                 let pos = self.cursor.pos();
                 self.make_token(TokenKind::Eof, pos, pos)
@@ -263,5 +485,109 @@ mod tests {
             assert_eq!(token.kind, *expected_kind);
             assert_eq!(token.literal, None);
         }
+    }
+
+    #[test]
+    fn test_scan_arithmetic_operators() {
+        let source = "+ - * / %";
+        let mut lexer = Lexer::new(source);
+
+        assert_eq!(lexer.next().unwrap().kind, TokenKind::Plus);
+        assert_eq!(lexer.next().unwrap().kind, TokenKind::Minus);
+        assert_eq!(lexer.next().unwrap().kind, TokenKind::Star);
+        assert_eq!(lexer.next().unwrap().kind, TokenKind::Slash);
+        assert_eq!(lexer.next().unwrap().kind, TokenKind::Percent);
+    }
+
+    #[test]
+    fn test_scan_compound_assignment() {
+        let source = "+= -= *= /= %=";
+        let mut lexer = Lexer::new(source);
+
+        assert_eq!(lexer.next().unwrap().kind, TokenKind::PlusEq);
+        assert_eq!(lexer.next().unwrap().kind, TokenKind::MinusEq);
+        assert_eq!(lexer.next().unwrap().kind, TokenKind::StarEq);
+        assert_eq!(lexer.next().unwrap().kind, TokenKind::SlashEq);
+        assert_eq!(lexer.next().unwrap().kind, TokenKind::PercentEq);
+    }
+
+    #[test]
+    fn test_scan_increment_decrement() {
+        let source = "++ --";
+        let mut lexer = Lexer::new(source);
+
+        assert_eq!(lexer.next().unwrap().kind, TokenKind::PlusPlus);
+        assert_eq!(lexer.next().unwrap().kind, TokenKind::MinusMinus);
+    }
+
+    #[test]
+    fn test_scan_bitwise_operators() {
+        let source = "& | ^ << >> &^";
+        let mut lexer = Lexer::new(source);
+
+        assert_eq!(lexer.next().unwrap().kind, TokenKind::And);
+        assert_eq!(lexer.next().unwrap().kind, TokenKind::Or);
+        assert_eq!(lexer.next().unwrap().kind, TokenKind::Caret);
+        assert_eq!(lexer.next().unwrap().kind, TokenKind::Shl);
+        assert_eq!(lexer.next().unwrap().kind, TokenKind::Shr);
+        assert_eq!(lexer.next().unwrap().kind, TokenKind::AndNot);
+    }
+
+    #[test]
+    fn test_scan_bitwise_compound() {
+        let source = "&= |= ^= <<= >>= &^=";
+        let mut lexer = Lexer::new(source);
+
+        assert_eq!(lexer.next().unwrap().kind, TokenKind::AndEq);
+        assert_eq!(lexer.next().unwrap().kind, TokenKind::OrEq);
+        assert_eq!(lexer.next().unwrap().kind, TokenKind::CaretEq);
+        assert_eq!(lexer.next().unwrap().kind, TokenKind::ShlEq);
+        assert_eq!(lexer.next().unwrap().kind, TokenKind::ShrEq);
+        assert_eq!(lexer.next().unwrap().kind, TokenKind::AndNotEq);
+    }
+
+    #[test]
+    fn test_scan_logical_operators() {
+        let source = "&& || !";
+        let mut lexer = Lexer::new(source);
+
+        assert_eq!(lexer.next().unwrap().kind, TokenKind::AndAnd);
+        assert_eq!(lexer.next().unwrap().kind, TokenKind::OrOr);
+        assert_eq!(lexer.next().unwrap().kind, TokenKind::Not);
+    }
+
+    #[test]
+    fn test_scan_comparison_operators() {
+        let source = "== != < > <= >=";
+        let mut lexer = Lexer::new(source);
+
+        assert_eq!(lexer.next().unwrap().kind, TokenKind::Eq);
+        assert_eq!(lexer.next().unwrap().kind, TokenKind::NotEq);
+        assert_eq!(lexer.next().unwrap().kind, TokenKind::Lt);
+        assert_eq!(lexer.next().unwrap().kind, TokenKind::Gt);
+        assert_eq!(lexer.next().unwrap().kind, TokenKind::LtEq);
+        assert_eq!(lexer.next().unwrap().kind, TokenKind::GtEq);
+    }
+
+    #[test]
+    fn test_scan_special_operators() {
+        let source = "= := <- ...";
+        let mut lexer = Lexer::new(source);
+
+        assert_eq!(lexer.next().unwrap().kind, TokenKind::Assign);
+        assert_eq!(lexer.next().unwrap().kind, TokenKind::Define);
+        assert_eq!(lexer.next().unwrap().kind, TokenKind::Arrow);
+        assert_eq!(lexer.next().unwrap().kind, TokenKind::Ellipsis);
+    }
+
+    #[test]
+    fn test_scan_dot_vs_ellipsis() {
+        let source = ". .. ...";
+        let mut lexer = Lexer::new(source);
+
+        assert_eq!(lexer.next().unwrap().kind, TokenKind::Dot);
+        assert_eq!(lexer.next().unwrap().kind, TokenKind::Dot);
+        assert_eq!(lexer.next().unwrap().kind, TokenKind::Dot);
+        assert_eq!(lexer.next().unwrap().kind, TokenKind::Ellipsis);
     }
 }
