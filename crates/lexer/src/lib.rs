@@ -6,6 +6,7 @@
 #![warn(clippy::all)]
 
 mod cursor;
+mod keywords;
 mod token;
 
 pub use token::{Span, Token, TokenKind};
