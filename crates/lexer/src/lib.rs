@@ -5,6 +5,7 @@
 #![warn(missing_docs)]
 #![warn(clippy::all)]
 
+mod cursor;
 mod token;
 
 pub use token::{Span, Token, TokenKind};
