@@ -83,6 +83,10 @@ jobs:
     # failure here must not block the rest of CI.
     continue-on-error: true
     timeout-minutes: 30
+    env:
+      # cargo-tarpaulin requires a recent Cargo (edition2024); the repo pins
+      # 1.75.0 via rust-toolchain.toml, so explicitly run coverage on stable.
+      RUSTUP_TOOLCHAIN: stable
     steps:
       - uses: actions/checkout@v4
 
