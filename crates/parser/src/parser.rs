@@ -35,13 +35,14 @@ impl<'src> Parser<'src> {
 
     /// Advance to next token, returning previous
     pub(crate) fn bump(&mut self) -> Token {
+        let eof_pos = self.current.span.end;
         let prev = std::mem::replace(
             &mut self.current,
             Token {
                 kind: TokenKind::Eof,
                 span: Span {
-                    start: self.current.span.end,
-                    end: self.current.span.end,
+                    start: eof_pos,
+                    end: eof_pos,
                 },
                 literal: None,
             },
