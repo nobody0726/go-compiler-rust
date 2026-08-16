@@ -7,5 +7,5 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
-
-[dev-dependencies]
+ast = { path = "../ast" }
+lexer = { path = "../lexer" }

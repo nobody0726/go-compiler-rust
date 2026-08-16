@@ -1,20 +1,12 @@
-//! parser crate
+//! Go language parser.
 //!
-//! TODO: Add crate documentation
+//! Consumes token stream from lexer and builds an Abstract Syntax Tree (AST).
 
 #![warn(missing_docs)]
 #![warn(clippy::all)]
 
-pub fn placeholder() {
-    // Placeholder function to make the crate compile
-}
+pub mod error;
+pub mod parser;
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn test_placeholder() {
-        placeholder();
-    }
-}
+pub use error::{ParseError, ParseErrorKind};
+pub use parser::Parser;
