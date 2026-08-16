@@ -1,20 +1,11 @@
-//! ast crate
+//! Abstract Syntax Tree (AST) nodes for Go language.
 //!
-//! TODO: Add crate documentation
+//! This crate defines all AST node types used by the parser to represent
+//! Go programs in a structured tree format.
 
 #![warn(missing_docs)]
 #![warn(clippy::all)]
 
-pub fn placeholder() {
-    // Placeholder function to make the crate compile
-}
+pub mod expr;
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn test_placeholder() {
-        placeholder();
-    }
-}
+pub use expr::{BinOp, Expr, ExprKind, Lit, UnOp};
