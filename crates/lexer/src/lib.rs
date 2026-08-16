@@ -1,20 +1,18 @@
-//! lexer crate
+//! Go language lexical analyzer
 //!
-//! TODO: Add crate documentation
+//! Converts Go source code into a stream of tokens for the parser.
 
 #![warn(missing_docs)]
 #![warn(clippy::all)]
 
-pub fn placeholder() {
-    // Placeholder function to make the crate compile
-}
+mod token;
+
+pub use token::{Span, Token, TokenKind};
 
 #[cfg(test)]
 mod tests {
-    use super::*;
-
     #[test]
-    fn test_placeholder() {
-        placeholder();
+    fn placeholder_removed() {
+        // Old placeholder test removed
     }
 }
