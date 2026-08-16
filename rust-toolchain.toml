@@ -1,0 +1,6 @@
+# Rust 工具链版本锁定
+[toolchain]
+channel = "1.75.0"
+components = ["rustfmt", "clippy", "rust-analyzer"]
+targets = ["x86_64-unknown-linux-gnu"]
+profile = "default"

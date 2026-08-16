@@ -1,0 +1,27 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/common",
+    "crates/lexer",
+    "crates/parser",
+    "crates/ast",
+    "crates/sema",
+    "crates/hir",
+    "crates/mir",
+    "crates/ssa",
+    "crates/codegen",
+    "crates/objfile",
+    "crates/linker",
+    "crates/runtime-glue",
+    "crates/driver",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+authors = ["yhome"]
+license = "MIT"
+repository = "https://github.com/nobody0726/go-compiler-rust"
+
+[workspace.dependencies]
+# 共享依赖版本管理
