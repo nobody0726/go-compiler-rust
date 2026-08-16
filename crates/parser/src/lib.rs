@@ -6,6 +6,7 @@
 #![warn(clippy::all)]
 
 pub mod error;
+mod expr;
 pub mod parser;
 
 pub use error::{ParseError, ParseErrorKind};
