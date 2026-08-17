@@ -266,7 +266,6 @@ impl Span {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TokenKind {
     // ========== 特殊Token ==========
-
     /// 文件结束标记（End of File）
     ///
     /// 每个Token流的最后一个Token，标记词法分析完成。
@@ -280,7 +279,6 @@ pub enum TokenKind {
     Illegal,
 
     // ========== 标识符和字面量 ==========
-
     /// 标识符（Identifier）
     ///
     /// 变量名、函数名、类型名等。例如：`myVar`, `main`, `_private`
@@ -326,7 +324,6 @@ pub enum TokenKind {
     StringLit,
 
     // ========== 关键字（25个）==========
-
     /// `break` - 跳出循环
     Break,
     /// `case` - switch分支
@@ -379,7 +376,6 @@ pub enum TokenKind {
     Var,
 
     // ========== 运算符和分隔符（47个）==========
-
     /// +
     Plus,
     /// -

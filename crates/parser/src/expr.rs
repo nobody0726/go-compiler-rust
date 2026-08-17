@@ -15,7 +15,13 @@ fn infix_binding_power(op: BinOp) -> (u8, u8) {
         BinOp::LogicalAnd => (3, 4),
         BinOp::Eq | BinOp::NotEq | BinOp::Lt | BinOp::LtEq | BinOp::Gt | BinOp::GtEq => (5, 6),
         BinOp::Add | BinOp::Sub | BinOp::Or | BinOp::Xor => (7, 8),
-        BinOp::Mul | BinOp::Div | BinOp::Rem | BinOp::Shl | BinOp::Shr | BinOp::And | BinOp::AndNot => (9, 10),
+        BinOp::Mul
+        | BinOp::Div
+        | BinOp::Rem
+        | BinOp::Shl
+        | BinOp::Shr
+        | BinOp::And
+        | BinOp::AndNot => (9, 10),
     }
 }
 
@@ -25,19 +31,35 @@ impl<'src> Parser<'src> {
         let start = self.current.span.start;
         let kind = match self.current.kind {
             TokenKind::IntLit => {
-                let val = self.current.literal.clone().unwrap_or_else(|| "0".to_string());
+                let val = self
+                    .current
+                    .literal
+                    .clone()
+                    .unwrap_or_else(|| "0".to_string());
                 ExprKind::Lit(Lit::Int(val))
             }
             TokenKind::FloatLit => {
-                let val = self.current.literal.clone().unwrap_or_else(|| "0.0".to_string());
+                let val = self
+                    .current
+                    .literal
+                    .clone()
+                    .unwrap_or_else(|| "0.0".to_string());
                 ExprKind::Lit(Lit::Float(val))
             }
             TokenKind::CharLit => {
-                let val = self.current.literal.clone().unwrap_or_else(|| "'a'".to_string());
+                let val = self
+                    .current
+                    .literal
+                    .clone()
+                    .unwrap_or_else(|| "'a'".to_string());
                 ExprKind::Lit(Lit::Char(val))
             }
             TokenKind::StringLit => {
-                let val = self.current.literal.clone().unwrap_or_else(|| "\"\"".to_string());
+                let val = self
+                    .current
+                    .literal
+                    .clone()
+                    .unwrap_or_else(|| "\"\"".to_string());
                 ExprKind::Lit(Lit::String(val))
             }
             TokenKind::Ident => {
@@ -116,7 +138,10 @@ impl<'src> Parser<'src> {
             self.bump(); // Consume operator
             let rhs = self.parse_expr_with_bp(right_bp)?;
 
-            let span = Span { start, end: rhs.span.end };
+            let span = Span {
+                start,
+                end: rhs.span.end,
+            };
             lhs = Expr {
                 kind: ExprKind::Binary {
                     left: Box::new(lhs),
@@ -272,10 +297,18 @@ mod tests {
         let expr = parser.parse_expr().unwrap();
 
         // Should parse as: 1 + (2 * 3)
-        if let ExprKind::Binary { left, op: BinOp::Add, right } = expr.kind {
+        if let ExprKind::Binary {
+            left,
+            op: BinOp::Add,
+            right,
+        } = expr.kind
+        {
             assert!(matches!(left.kind, ExprKind::Lit(_)));
             // Right should be multiplication
-            assert!(matches!(right.kind, ExprKind::Binary { op: BinOp::Mul, .. }));
+            assert!(matches!(
+                right.kind,
+                ExprKind::Binary { op: BinOp::Mul, .. }
+            ));
         } else {
             panic!("Incorrect operator precedence");
         }

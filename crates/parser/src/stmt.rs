@@ -105,7 +105,10 @@ impl<'src> Parser<'src> {
                         kind: ast::ExprKind::Ident(name),
                         span: ident_span,
                     }),
-                    span: Span { start, end: ident_span.end },
+                    span: Span {
+                        start,
+                        end: ident_span.end,
+                    },
                 })
             }
         }

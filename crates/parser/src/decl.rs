@@ -131,7 +131,10 @@ impl<'src> Parser<'src> {
                 let import_end = self.current.span.start;
                 imports.push(Import {
                     path,
-                    span: Span { start: import_start, end: import_end },
+                    span: Span {
+                        start: import_start,
+                        end: import_end,
+                    },
                 });
             }
             self.eat(TokenKind::Semicolon);
@@ -168,7 +171,13 @@ mod tests {
         let mut parser = Parser::new(source);
         let decl = parser.parse_decl().unwrap();
 
-        if let DeclKind::Func { name, params, return_ty, .. } = &decl.kind {
+        if let DeclKind::Func {
+            name,
+            params,
+            return_ty,
+            ..
+        } = &decl.kind
+        {
             assert_eq!(name, "main");
             assert_eq!(params.len(), 0);
             assert!(return_ty.is_none());
@@ -184,7 +193,13 @@ mod tests {
         let mut parser = Parser::new(source);
         let decl = parser.parse_decl().unwrap();
 
-        if let DeclKind::Func { name, params, return_ty, .. } = &decl.kind {
+        if let DeclKind::Func {
+            name,
+            params,
+            return_ty,
+            ..
+        } = &decl.kind
+        {
             assert_eq!(name, "add");
             assert_eq!(params.len(), 2);
             assert!(return_ty.is_some());
