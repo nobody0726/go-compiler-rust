@@ -176,8 +176,8 @@
 #![warn(missing_docs)]
 #![warn(clippy::all)]
 
-mod cursor;
-mod keywords;
+pub mod cursor;
+pub mod keywords;
 mod lexer;
 mod token;
 

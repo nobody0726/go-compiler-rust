@@ -115,7 +115,7 @@ use crate::TokenKind;
 /// - 直接比较（对于少量分支）
 ///
 /// 时间复杂度：O(1)到O(log n)，实际上非常快（~10ns）
-pub(crate) fn lookup_keyword(ident: &str) -> Option<TokenKind> {
+pub fn lookup_keyword(ident: &str) -> Option<TokenKind> {
     match ident {
         // 控制流关键字
         "break" => Some(TokenKind::Break),
@@ -154,7 +154,6 @@ pub(crate) fn lookup_keyword(ident: &str) -> Option<TokenKind> {
         _ => None,
     }
 }
-
 
 #[cfg(test)]
 mod tests {

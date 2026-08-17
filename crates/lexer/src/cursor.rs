@@ -83,7 +83,7 @@ use std::str::CharIndices;
 /// **为什么是pub(crate)？**
 /// - Cursor是内部实现细节，不暴露给外部用户
 /// - 只有Lexer需要使用它
-pub(crate) struct Cursor<'src> {
+pub struct Cursor<'src> {
     source: &'src str,
     chars: CharIndices<'src>,
     current: Option<(usize, char)>,
@@ -110,7 +110,7 @@ impl<'src> Cursor<'src> {
     /// let cursor = Cursor::new("hello");
     /// assert_eq!(cursor.current(), Some('h'));
     /// ```
-    pub(crate) fn new(source: &'src str) -> Self {
+    pub fn new(source: &'src str) -> Self {
         let mut chars = source.char_indices();
         let current = chars.next();
         let eof_pos = source.len();
@@ -148,7 +148,7 @@ impl<'src> Cursor<'src> {
     /// // 多次调用返回相同结果（不消费）
     /// assert_eq!(cursor.current(), Some('a'));
     /// ```
-    pub(crate) fn current(&self) -> Option<char> {
+    pub fn current(&self) -> Option<char> {
         self.current.map(|(_, ch)| ch)
     }
 
@@ -178,7 +178,7 @@ impl<'src> Cursor<'src> {
     /// cursor.bump();
     /// assert_eq!(cursor.pos(), 1);
     /// ```
-    pub(crate) fn pos(&self) -> usize {
+    pub fn pos(&self) -> usize {
         self.current.map(|(pos, _)| pos).unwrap_or(self.eof_pos)
     }
 
@@ -215,7 +215,7 @@ impl<'src> Cursor<'src> {
     /// assert_eq!(cursor.bump(), Some('c'));
     /// assert_eq!(cursor.bump(), None); // EOF
     /// ```
-    pub(crate) fn bump(&mut self) -> Option<char> {
+    pub fn bump(&mut self) -> Option<char> {
         let ch = self.current.map(|(_, ch)| ch);
         self.current = self.chars.next();
         ch
@@ -258,7 +258,7 @@ impl<'src> Cursor<'src> {
     /// assert_eq!(cursor.peek(), Some('b'));
     /// assert_eq!(cursor.current(), Some('a')); // 未改变
     /// ```
-    pub(crate) fn peek(&self) -> Option<char> {
+    pub fn peek(&self) -> Option<char> {
         let mut clone = self.chars.clone();
         clone.next().map(|(_, ch)| ch)
     }
@@ -300,7 +300,7 @@ impl<'src> Cursor<'src> {
     /// assert_eq!(cursor.peek_nth(10), None);     // 超出范围
     /// ```
     #[allow(dead_code)] // Reserved for future use
-    pub(crate) fn peek_nth(&self, n: usize) -> Option<char> {
+    pub fn peek_nth(&self, n: usize) -> Option<char> {
         let mut clone = self.chars.clone();
         for _ in 0..n {
             clone.next()?;
@@ -339,7 +339,7 @@ impl<'src> Cursor<'src> {
     /// cursor.bump();
     /// assert!(cursor.is_eof());
     /// ```
-    pub(crate) fn is_eof(&self) -> bool {
+    pub fn is_eof(&self) -> bool {
         self.current.is_none()
     }
 
@@ -379,11 +379,10 @@ impl<'src> Cursor<'src> {
     /// let slice = cursor.source_slice(0, 5);
     /// assert_eq!(slice, "hello");
     /// ```
-    pub(crate) fn source_slice(&self, start: usize, end: usize) -> &'src str {
+    pub fn source_slice(&self, start: usize, end: usize) -> &'src str {
         &self.source[start..end]
     }
 }
-
 
 #[cfg(test)]
 mod tests {
